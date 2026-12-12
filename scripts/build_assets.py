@@ -9,12 +9,15 @@ scripts/ascii_art.txt and re-run. Everything is plain SVG + CSS keyframes,
 which is what GitHub allows inside a README: no scripts, no external fonts.
 """
 
+import html
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets"
+README = HERE.parent / "README.md"
 W = 760
 
 MONO = ('ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,'
@@ -59,13 +62,13 @@ text{{font-family:{MONO}}}
 """
 
 
-def svg(h, body, css="", title=""):
+def svg(h, body, css="", title="", w=W, rx=12):
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" '
-        f'viewBox="0 0 {W} {h}" role="img">\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}" role="img">\n'
         f"<title>{escape(title)}</title>\n"
         f"<style>{BASE_CSS}{css}</style>\n"
-        f'<rect x=".5" y=".5" width="{W - 1}" height="{h - 1}" rx="12" '
+        f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="{rx}" '
         f'fill="{C.BG}" stroke="{C.EDGE}"/>\n'
         f"{body}\n</svg>\n"
     )
@@ -105,9 +108,9 @@ INFO = [
     ("Learning.Practice", "CTFs, Python automation"),
     None,
     "Projects",
-    ("Projects.Mobile", "PocketAnt"),
-    ("Projects.Desktop", "MRC-Launcher, BM-MCL"),
-    ("Projects.Web", "Emulator-GBA, MGL"),
+    ("Projects.Mobile", "PocketAnt, watch-AI"),
+    ("Projects.Tools", "BMC-Setup, MRC-Launcher"),
+    ("Projects.Web", "Emulator-GBA"),
     None,
     "Contact",
     ("Email", "marcelo.revilla@utec.edu.pe"),
@@ -241,68 +244,177 @@ ICONS = {
     "play": cells(["........", ".##.....", ".####...", ".######.",
                    ".######.", ".####...", ".##.....", "........"],
                   lambda p: (p[0], p[1])),
-    # three layers, built from the core up
-    "layers": cells(["########", "########", "........", "########",
-                     "########", "........", "########", "########"],
-                    lambda p: (-(p[1] // 3), p[0], p[1])),
+    # two nodes joined by a bridge deck, drawn left to right
+    "bridge": cells(["........", "........", "##....##", "##....##",
+                     "########", "........", "........", "........"],
+                    lambda p: (p[0], p[1])),
     # d-pad and two buttons
     "pad": cells(["........", "..#.....", "..#....#", "#####...",
                   "..#...#.", "..#.....", "........", "........"],
                  lambda p: (p[0] > 4, abs(p[0] - 2) + abs(p[1] - 3), p[1], p[0])),
+    # smartwatch: strap columns above and below a case
+    "watch": cells(["...##...", "...##...", ".######.", ".#....#.",
+                    ".#....#.", ".######.", "...##...", "...##..."],
+                   lambda p: (p[1], p[0])),
+    # knight-ish chess piece: head, body, base
+    "chess": cells(["........", "..###...", "..###...", "...#....",
+                    "..###...", ".#####..", ".#####..", "........"],
+                   lambda p: (p[1], p[0])),
+    # hash sign for "numbers into words"
+    "hash": cells([".#..#...", ".#..#...", "######..", ".#..#...",
+                   "######..", ".#..#...", ".#..#...", "........"],
+                  lambda p: (p[1], p[0])),
+    # calculator: display bar over a 2x2 button pad
+    "calc": cells(["........", ".#####..", ".#####..", ".#...#..",
+                   ".##.##..", ".##.##..", ".#####..", "........"],
+                  lambda p: (p[1], p[0])),
+    # isometric cube silhouette with the front edge
+    "cube": cells(["..####..", ".#....#.", "#..##..#", "#..##..#",
+                   ".#.##.#.", "..####..", "........", "........"],
+                  lambda p: (p[1], p[0])),
+    # wireframe box: two offset squares joined at the corners
+    "box3d": cells([".#####..", ".#...#..", ".#...#..", ".######.",
+                    "..#...#.", "..#...#.", "..#####.", "........"],
+                   lambda p: (p[1], p[0])),
+    # globe: circle with a meridian and an equator
+    "globe": cells(["..####..", ".#....#.", "#..#...#", "#.####.#",
+                    "#..#...#", ".#....#.", "..####..", "........"],
+                   lambda p: (p[1], p[0])),
 }
 
-# status kind: "wip" (pulsing dot), "live" (solid dot), "done" (dim)
-PROJECTS = [  # (file, title, icon, status, kind, line 1, line 2, stack)
-    ("p-pocketant", "PocketAnt", "bars", "preparing Google Play release", "wip",
-     "Expense tracker for the small daily spends (gastos hormiga).",
-     "Charts, recurring charges, on-device AI. Nothing leaves the phone.",
-     "typescript · react native · expo · on-device gemma"),
-    ("p-bm-mcl", "BM-MCL", "layers", "rewrite in progress", "wip",
-     "Ground-up rewrite of MRC-Launcher: a QML interface, a testable",
-     "core, and Microsoft or offline accounts.",
-     "python · pyside6 · qml"),
-    ("p-mrc-launcher", "MRC-Launcher", "play", "the original", "done",
-     "A lightweight Minecraft launcher: pick a version, manage your",
-     "skin and name, play.",
-     "python · customtkinter"),
-    ("p-emulator-gba", "Emulator-GBA", "pad", "live on GitHub Pages", "live",
-     "A web page that plays Game Boy Advance ROMs in the browser.",
-     "Nothing to install.",
-     "html · runs client-side"),
+# status kind: "active"/"wip" (pulsing dot), "live" (solid dot), "done" (dim
+# solid dot), "archived" (hollow ring), "private" (hollow square)
+class Project(NamedTuple):
+    slug: str        # asset file name, without .svg
+    title: str
+    icon: str        # key into ICONS
+    status: str
+    kind: str
+    line1: str
+    line2: str
+    stack: str
+    url: str | None  # None = private repo, not linked in the README
+
+
+PROJECTS = [
+    Project("p-pocketant", "PocketAnt", "bars", "active", "active",
+            "Expense tracker for small daily spends.",
+            "Charts, recurring charges, on-device AI.",
+            "typescript · react native · expo · gemma",
+            "https://github.com/byt3marc/PocketAnt"),
+    Project("p-bmc-setup", "BMC-Setup", "bridge", "active", "active",
+            "Shared-memory MCP bridge (.agent/) for",
+            "multi-agent workflows across editors.",
+            "typescript · node · mcp",
+            "https://github.com/byt3marc/BMC-Setup"),
+    Project("p-emulator-gba", "Emulator-GBA", "pad", "live", "live",
+            "A web page that plays Game Boy Advance ROMs",
+            "in the browser. Nothing to install.",
+            "html · runs client-side",
+            "https://github.com/byt3marc/Emulator-GBA"),
+    Project("p-mrc-launcher", "MRC-Launcher", "play", "archived", "archived",
+            "A lightweight Minecraft launcher: pick a",
+            "version, manage your skin and name, play.",
+            "python · customtkinter",
+            "https://github.com/byt3marc/MRC-Launcher"),
+    Project("p-ajedrez", "ajedrez-mediocre", "chess", "archived", "archived",
+            "Chess in C++ with a class per piece,",
+            "built for a UTEC course.",
+            "c++",
+            "https://github.com/byt3marc/ajedrez-mediocre"),
+    Project("p-lectura-numeros", "Lectura-de-numeros", "hash", "archived", "archived",
+            "Reads a number and writes it out",
+            "in words.",
+            "python",
+            "https://github.com/byt3marc/Lectura-de-numeros"),
+    Project("p-calculadora", "Calculadora", "calc", "archived", "archived",
+            "A calculator, and my first weekly project:",
+            "built to practise styling.",
+            "html · css · js",
+            "https://github.com/byt3marc/Calculadora"),
+    Project("p-watch-ai", "watch-AI", "watch", "private", "private",
+            "Sends text answers to your questions",
+            "straight to your smartwatch.",
+            "ai · smartwatch",
+            None),
+    Project("p-brossard-plugin", "brossard_plugin", "cube", "private", "private",
+            "Minecraft server plugin.",
+            "Private repo.",
+            "java",
+            None),
+    Project("p-img-to-3d", "img-to-3d", "box3d", "private", "private",
+            "Turning images into 3D models.",
+            "Private repo.",
+            "python",
+            None),
+    Project("p-proyecto-web", "Proyecto_web", "globe", "private", "private",
+            "Web project.",
+            "Private repo.",
+            "css",
+            None),
 ]
 
 
+CARD_W, CARD_H = 372, 108  # two cards + a 16px gutter span the 760px panels
+
+
 def card(title, icon, status, kind, line1, line2, stack):
+    assert len(stack) <= 44, f"stack too long: {title!r}"
+    assert len(line1) <= 48 and len(line2) <= 48, f"description too long: {title!r}"
     lit = ICONS[icon]
     css = ("@keyframes cell{0%{opacity:0}3%,82%{opacity:1}88%,100%{opacity:0}}"
            ".c{animation:cell 7s linear infinite backwards}")
-    ix, iy, pitch = 24, 24, 10
+    ix, iy, pitch = 16, 16, 4
     p = [
         f'<defs><pattern id="m" x="{ix}" y="{iy}" width="{pitch}" height="{pitch}" '
-        f'patternUnits="userSpaceOnUse"><rect x="1" y="1" width="8" height="8" rx="1.5" '
+        f'patternUnits="userSpaceOnUse"><rect x="0.5" y="0.5" width="3" height="3" rx="0.6" '
         f'fill="{C.CELL_OFF}"/></pattern></defs>',
-        f'<rect x="16.5" y="16.5" width="95" height="95" rx="8" fill="{C.WELL}" stroke="{C.WELL_EDGE}"/>',
-        f'<rect x="{ix}" y="{iy}" width="80" height="80" fill="url(#m)"/>',
+        f'<rect x="12.5" y="12.5" width="39" height="39" rx="6" fill="{C.WELL}" stroke="{C.WELL_EDGE}"/>',
+        f'<rect x="{ix}" y="{iy}" width="32" height="32" fill="url(#m)"/>',
     ]
     for n, (c, r) in enumerate(lit):
-        p.append(f'<rect class="c" style="animation-delay:{n * 0.05:.2f}s" x="{ix + c * pitch + 1}" '
-                 f'y="{iy + r * pitch + 1}" width="8" height="8" rx="1.5" fill="{C.CELL_ON}"/>')
+        p.append(f'<rect class="c" style="animation-delay:{n * 0.05:.2f}s" '
+                 f'x="{ix + c * pitch + 0.5}" y="{iy + r * pitch + 0.5}" '
+                 f'width="3" height="3" rx="0.6" fill="{C.CELL_ON}"/>')
 
-    title_end = 132 + len(title) * 20 * 0.6
-    status_x = 722 - len(status) * 13 * 0.6
-    dot_fill = {"wip": C.WIP, "live": C.LIVE, "done": C.DIM}[kind]
-    dot_cls = ' class="pulse"' if kind == "wip" else ""
-    p += [
-        mono(132, 43, title, C.KEY, 20, bold=True),
-        f'<path d="M{title_end + 12:.1f} 39H{status_x - 10:.1f}" stroke="{C.LEAD}" stroke-width="1.6" '
-        f'stroke-linecap="round" stroke-dasharray=".1 7.7"/>',
-        mono(status_x, 43, status, C.DIM if kind == "done" else C.VALUE, 13),
-        f'<circle{dot_cls} cx="735" cy="38.5" r="4" fill="{dot_fill}"/>',
-        f'<text x="132" y="70" font-size="15" fill="{C.INK}">{escape(line1)}</text>',
-        f'<text x="132" y="91" font-size="15" fill="{C.INK}">{escape(line2)}</text>',
-        f'<text x="132" y="114" font-size="13" fill="{C.DIM}">{escape(stack)}</text>',
+    if kind in ("active", "wip"):
+        dot = f'<circle class="pulse" cx="354" cy="22.5" r="3.5" fill="{C.WIP}"/>'
+        status_color = C.VALUE
+    elif kind == "live":
+        dot = f'<circle cx="354" cy="22.5" r="3.5" fill="{C.LIVE}"/>'
+        status_color = C.VALUE
+    elif kind == "done":
+        dot = f'<circle cx="354" cy="22.5" r="3.5" fill="{C.DIM}"/>'
+        status_color = C.DIM
+    elif kind == "archived":
+        dot = (f'<circle cx="354" cy="22.5" r="3.5" fill="none" '
+               f'stroke="{C.DIM}" stroke-width="1.4"/>')
+        status_color = C.DIM
+    elif kind == "private":
+        dot = (f'<rect x="351" y="19.5" width="6" height="6" rx="1" fill="none" '
+               f'stroke="{C.DIM}" stroke-width="1.3"/>')
+        status_color = C.DIM
+    else:
+        raise ValueError(f"unknown status kind: {kind!r}")
+
+    title_end = 62 + len(title) * 14 * 0.6
+    status_x = 345 - len(status) * 10.5 * 0.6
+    assert status_x - title_end >= 12, f"header too wide: {title!r} + {status!r}"
+    header = []
+    if status_x - title_end >= 18:
+        header.append(f'<path d="M{title_end + 8:.1f} 23.5H{status_x - 8:.1f}" stroke="{C.LEAD}" '
+                      f'stroke-width="1.3" stroke-linecap="round" stroke-dasharray=".1 5.5"/>')
+    header += [
+        mono(62, 27, title, C.KEY, 14, bold=True),
+        mono(status_x, 27, status, status_color, 10.5),
+        dot,
     ]
-    return svg(128, "\n".join(p), css, f"{title}: {line1} {line2}")
+    p += header + [
+        f'<text x="62" y="45" font-size="11" fill="{C.DIM}">{escape(stack)}</text>',
+        f'<text x="14" y="74" font-size="12.5" fill="{C.INK}">{escape(line1)}</text>',
+        f'<text x="14" y="92" font-size="12.5" fill="{C.INK}">{escape(line2)}</text>',
+    ]
+    return svg(CARD_H, "\n".join(p), css, f"{title}: {line1} {line2}", w=CARD_W, rx=10)
 
 
 def build(theme):
@@ -312,14 +424,60 @@ def build(theme):
     out.mkdir(parents=True, exist_ok=True)
     files = {"card": neofetch(), "footer": footer()}
     files.update({name: section(title) for name, title in SECTIONS})
-    files.update({name: card(*rest) for name, *rest in PROJECTS})
+    files.update({p.slug: card(p.title, p.icon, p.status, p.kind,
+                               p.line1, p.line2, p.stack) for p in PROJECTS})
     for name, content in files.items():
         (out / f"{name}.svg").write_text(content, encoding="utf-8", newline="\n")
+    for stale in out.glob("*.svg"):
+        if stale.stem not in files:
+            stale.unlink()
     print(f"  assets/{theme}/  {len(files)} files, "
           f"{sum(len(c) for c in files.values()) / 1024:.0f} KB")
+
+
+# --------------------------------------------------------------------------
+# README grid: the project cards are generated into README.md between the
+# <!-- PROJECTS:START --> / <!-- PROJECTS:END --> markers.
+# --------------------------------------------------------------------------
+
+PROJECTS_MD_START = "<!-- PROJECTS:START -->"
+PROJECTS_MD_END = "<!-- PROJECTS:END -->"
+
+
+def render_projects_md():
+    """The projects grid: pairs of cards in <p>, linked unless private."""
+    blocks = []
+    for i in range(0, len(PROJECTS), 2):
+        cards = []
+        for p in PROJECTS[i:i + 2]:
+            alt = html.escape(f"{p.title}, {p.status}. {p.line1} {p.line2} {p.stack}.",
+                              quote=True)
+            img = (f'<picture>'
+                   f'<source media="(prefers-color-scheme: dark)" srcset="./assets/dark/{p.slug}.svg"/>'
+                   f'<source media="(prefers-color-scheme: light)" srcset="./assets/light/{p.slug}.svg"/>'
+                   f'<img src="./assets/dark/{p.slug}.svg" width="49%" alt="{alt}"/></picture>')
+            cards.append(f'<a href="{p.url}">{img}</a>' if p.url is not None else img)
+        blocks.append("<p>\n" + "\n".join(cards) + "\n</p>")
+    return "\n".join(blocks)
+
+
+def sync_readme():
+    """Swap the grid between the markers in README.md, keeping the markers."""
+    text = README.read_text(encoding="utf-8")
+    if PROJECTS_MD_START not in text or PROJECTS_MD_END not in text:
+        raise ValueError(f"README.md is missing {PROJECTS_MD_START} or {PROJECTS_MD_END}")
+    head, rest = text.split(PROJECTS_MD_START, 1)
+    grid, tail = rest.split(PROJECTS_MD_END, 1)
+    new = f"{head}{PROJECTS_MD_START}\n{render_projects_md()}\n{PROJECTS_MD_END}{tail}"
+    if new != text:
+        README.write_text(new, encoding="utf-8", newline="\n")
+        print("  README.md  projects grid synced")
+    else:
+        print("  README.md  projects grid up to date")
 
 
 if __name__ == "__main__":
     print("Building README assets:")
     for theme in THEMES:
         build(theme)
+    sync_readme()
