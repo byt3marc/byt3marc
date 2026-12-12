@@ -116,6 +116,7 @@ INFO = [
     None,
     "Contact",
     ("Email", "marcelo.revilla@utec.edu.pe"),
+    ("Discord", "MarC(byt3marc)"),
     ("GitHub", "byt3marc"),
 ]
 

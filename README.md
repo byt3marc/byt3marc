@@ -8,7 +8,7 @@
       python scripts/preview.py
 -->
 
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/dark/card.svg?v=a06aedf4"/><source media="(prefers-color-scheme: light)" srcset="./assets/light/card.svg?v=a06aedf4"/><img src="./assets/dark/card.svg?v=a06aedf4" width="100%" alt="marce@byt3marc. OS: Windows 11, Kali Linux, Android. Host: UTEC, Lima, Perú. Kernel: cybersecurity student. IDE: VS Code. Languages: Python, TypeScript, JavaScript, C++, Java, HTML, CSS; Spanish and English. Learning: TCP/IP, DNS, HTTP, OWASP Top 10, Kali, Burp Suite, Wireshark, Nmap, CTFs, Python automation. Projects: PocketAnt, watch-AI, BMC-Setup, MRC-Launcher, Emulator-GBA. Email: marcelo.revilla@utec.edu.pe."/></picture></p>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/dark/card.svg?v=341d179b"/><source media="(prefers-color-scheme: light)" srcset="./assets/light/card.svg?v=341d179b"/><img src="./assets/dark/card.svg?v=341d179b" width="100%" alt="marce@byt3marc. OS: Windows 11, Kali Linux, Android. Host: UTEC, Lima, Perú. Kernel: cybersecurity student. IDE: VS Code. Languages: Python, TypeScript, JavaScript, C++, Java, HTML, CSS; Spanish and English. Learning: TCP/IP, DNS, HTTP, OWASP Top 10, Kali, Burp Suite, Wireshark, Nmap, CTFs, Python automation. Projects: PocketAnt, watch-AI, BMC-Setup, MRC-Launcher, Emulator-GBA. Email: marcelo.revilla@utec.edu.pe. Discord: MarC(byt3marc)."/></picture></p>
 
 I'm **Marce**, a cybersecurity student at **UTEC** in Lima. I got here by building things first: a Minecraft launcher, a GBA emulator page, an expense tracker that runs an AI model on the phone. Now I'm learning how software like that breaks, so I can protect it. Write-ups and CTF solutions will land here as I finish them.
 
