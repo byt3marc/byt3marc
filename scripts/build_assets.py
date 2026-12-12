@@ -9,7 +9,9 @@ scripts/ascii_art.txt and re-run. Everything is plain SVG + CSS keyframes,
 which is what GitHub allows inside a README: no scripts, no external fonts.
 """
 
+import hashlib
 import html
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
@@ -355,64 +357,65 @@ PROJECTS = [
 ]
 
 
-CARD_W, CARD_H = 372, 108  # two cards + a 16px gutter span the 760px panels
+CARD_W, CARD_H = 372, 148  # 2.51:1 tile; two cards + a 16px gutter span the 760px panels
 
 
 def card(title, icon, status, kind, line1, line2, stack):
-    assert len(stack) <= 44, f"stack too long: {title!r}"
+    assert len(stack) <= 48, f"stack too long: {title!r}"
     assert len(line1) <= 48 and len(line2) <= 48, f"description too long: {title!r}"
     lit = ICONS[icon]
     css = ("@keyframes cell{0%{opacity:0}3%,82%{opacity:1}88%,100%{opacity:0}}"
            ".c{animation:cell 7s linear infinite backwards}")
-    ix, iy, pitch = 16, 16, 4
+    ix, iy, pitch = 19, 19, 5
     p = [
         f'<defs><pattern id="m" x="{ix}" y="{iy}" width="{pitch}" height="{pitch}" '
-        f'patternUnits="userSpaceOnUse"><rect x="0.5" y="0.5" width="3" height="3" rx="0.6" '
+        f'patternUnits="userSpaceOnUse"><rect x="0.5" y="0.5" width="4" height="4" rx="0.8" '
         f'fill="{C.CELL_OFF}"/></pattern></defs>',
-        f'<rect x="12.5" y="12.5" width="39" height="39" rx="6" fill="{C.WELL}" stroke="{C.WELL_EDGE}"/>',
-        f'<rect x="{ix}" y="{iy}" width="32" height="32" fill="url(#m)"/>',
+        f'<rect x="14.5" y="14.5" width="49" height="49" rx="7" fill="{C.WELL}" stroke="{C.WELL_EDGE}"/>',
+        f'<rect x="{ix}" y="{iy}" width="40" height="40" fill="url(#m)"/>',
     ]
     for n, (c, r) in enumerate(lit):
         p.append(f'<rect class="c" style="animation-delay:{n * 0.05:.2f}s" '
                  f'x="{ix + c * pitch + 0.5}" y="{iy + r * pitch + 0.5}" '
-                 f'width="3" height="3" rx="0.6" fill="{C.CELL_ON}"/>')
+                 f'width="4" height="4" rx="0.8" fill="{C.CELL_ON}"/>')
 
     if kind in ("active", "wip"):
-        dot = f'<circle class="pulse" cx="354" cy="22.5" r="3.5" fill="{C.WIP}"/>'
+        dot = f'<circle class="pulse" cx="354" cy="29.5" r="3.5" fill="{C.WIP}"/>'
         status_color = C.VALUE
     elif kind == "live":
-        dot = f'<circle cx="354" cy="22.5" r="3.5" fill="{C.LIVE}"/>'
+        dot = f'<circle cx="354" cy="29.5" r="3.5" fill="{C.LIVE}"/>'
         status_color = C.VALUE
     elif kind == "done":
-        dot = f'<circle cx="354" cy="22.5" r="3.5" fill="{C.DIM}"/>'
+        dot = f'<circle cx="354" cy="29.5" r="3.5" fill="{C.DIM}"/>'
         status_color = C.DIM
     elif kind == "archived":
-        dot = (f'<circle cx="354" cy="22.5" r="3.5" fill="none" '
+        dot = (f'<circle cx="354" cy="29.5" r="3.5" fill="none" '
                f'stroke="{C.DIM}" stroke-width="1.4"/>')
         status_color = C.DIM
     elif kind == "private":
-        dot = (f'<rect x="351" y="19.5" width="6" height="6" rx="1" fill="none" '
+        dot = (f'<rect x="351" y="26.5" width="6" height="6" rx="1" fill="none" '
                f'stroke="{C.DIM}" stroke-width="1.3"/>')
         status_color = C.DIM
     else:
         raise ValueError(f"unknown status kind: {kind!r}")
 
-    title_end = 62 + len(title) * 14 * 0.6
-    status_x = 345 - len(status) * 10.5 * 0.6
+    title_end = 74 + len(title) * 15 * 0.6
+    status_x = 345 - len(status) * 11 * 0.6
     assert status_x - title_end >= 12, f"header too wide: {title!r} + {status!r}"
     header = []
     if status_x - title_end >= 18:
-        header.append(f'<path d="M{title_end + 8:.1f} 23.5H{status_x - 8:.1f}" stroke="{C.LEAD}" '
+        header.append(f'<path d="M{title_end + 8:.1f} 30.5H{status_x - 8:.1f}" stroke="{C.LEAD}" '
                       f'stroke-width="1.3" stroke-linecap="round" stroke-dasharray=".1 5.5"/>')
     header += [
-        mono(62, 27, title, C.KEY, 14, bold=True),
-        mono(status_x, 27, status, status_color, 10.5),
+        mono(74, 34, title, C.KEY, 15, bold=True),
+        mono(status_x, 34, status, status_color, 11),
         dot,
+        f'<path d="M74 50H356" stroke="{C.RULE}" stroke-width="1"/>',
     ]
     p += header + [
-        f'<text x="62" y="45" font-size="11" fill="{C.DIM}">{escape(stack)}</text>',
-        f'<text x="14" y="74" font-size="12.5" fill="{C.INK}">{escape(line1)}</text>',
-        f'<text x="14" y="92" font-size="12.5" fill="{C.INK}">{escape(line2)}</text>',
+        f'<text x="16" y="88" font-size="12.5" fill="{C.INK}">{escape(line1)}</text>',
+        f'<text x="16" y="107" font-size="12.5" fill="{C.INK}">{escape(line2)}</text>',
+        f'<text x="16" y="132" font-size="11.5" fill="{C.DIM}">{escape(stack)}</text>',
     ]
     return svg(CARD_H, "\n".join(p), css, f"{title}: {line1} {line2}", w=CARD_W, rx=10)
 
@@ -433,6 +436,7 @@ def build(theme):
             stale.unlink()
     print(f"  assets/{theme}/  {len(files)} files, "
           f"{sum(len(c) for c in files.values()) / 1024:.0f} KB")
+    return files
 
 
 # --------------------------------------------------------------------------
@@ -461,16 +465,23 @@ def render_projects_md():
     return "\n".join(blocks)
 
 
-def sync_readme():
-    """Swap the grid between the markers in README.md, keeping the markers."""
+def sync_readme(hashes):
+    """Swap the grid between the markers in README.md, keeping the markers,
+    then pin ?v=<hash> on every generated SVG URL: GitHub's Camo CDN caches
+    by URL, so only a changed query string forces it to fetch new bytes."""
     text = README.read_text(encoding="utf-8")
     if PROJECTS_MD_START not in text or PROJECTS_MD_END not in text:
         raise ValueError(f"README.md is missing {PROJECTS_MD_START} or {PROJECTS_MD_END}")
     head, rest = text.split(PROJECTS_MD_START, 1)
     grid, tail = rest.split(PROJECTS_MD_END, 1)
     new = f"{head}{PROJECTS_MD_START}\n{render_projects_md()}\n{PROJECTS_MD_END}{tail}"
-    if new != text:
-        README.write_text(new, encoding="utf-8", newline="\n")
+    updated = re.sub(
+        r"(\./assets/(?:dark|light)/([a-z0-9-]+)\.svg)(?:\?v=[0-9a-f]+)?",
+        lambda m: f"{m.group(1)}?v={hashes[m.group(2)]}" if m.group(2) in hashes else m.group(0),
+        new,
+    )
+    if updated != text:
+        README.write_text(updated, encoding="utf-8", newline="\n")
         print("  README.md  projects grid synced")
     else:
         print("  README.md  projects grid up to date")
@@ -478,6 +489,13 @@ def sync_readme():
 
 if __name__ == "__main__":
     print("Building README assets:")
-    for theme in THEMES:
-        build(theme)
-    sync_readme()
+    built = {theme: build(theme) for theme in THEMES}
+    # One content hash per SVG stem (both themes combined): deterministic,
+    # so ?v= only changes when the SVG bytes actually change.
+    hashes = {
+        stem: hashlib.sha256(
+            (built["dark"][stem] + built["light"][stem]).encode("utf-8")
+        ).hexdigest()[:8]
+        for stem in built["dark"]
+    }
+    sync_readme(hashes)
